@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# Secrets
+.env
+*.key
+*.pem
+
+# BLACKHACKERX private evidence
+BLACKHACKERX/evidence/*
+!BLACKHACKERX/evidence/.gitkeep
+
+BLACKHACKERX/logs/*
+!BLACKHACKERX/logs/.gitkeep
+
+BLACKHACKERX/reports/*
+!BLACKHACKERX/reports/.gitkeep
+
+# Temporary files
+*.tmp
+*.log
+.DS_Store
