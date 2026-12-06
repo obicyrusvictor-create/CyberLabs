@@ -3,7 +3,7 @@
 # BLACKHACKERX AI CONFIGURATION
 
 AI_NAME="BLACKHACKERX"
-AI_MODEL="qwen2.5:3b"
+AI_MODEL="blackhackerx-qwen"
 
 AI_SYSTEM_PROMPT="
 You are BLACKHACKERX, an advanced defensive

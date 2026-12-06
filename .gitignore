@@ -23,3 +23,10 @@ BLACKHACKERX/reports/*
 *.tmp
 *.log
 .DS_Store
+# Private BLACKHACKERX scope configuration
+BLACKHACKERX/scope/targets.txt
+BLACKHACKERX/scope/exclusions.txt
+
+# Editor temporary files
+*.swp
+*.swo

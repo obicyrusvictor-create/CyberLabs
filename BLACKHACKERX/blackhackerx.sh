@@ -11,12 +11,13 @@
 set -Eeuo pipefail
 
 VERSION="1.0"
-BASE="$HOME/CyberLabs/BLACKHACKERX"
-
+BASE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"<c
+source "$BASE/modules/scope_manager.sh"
+source "$BASE/modules/ai_engine.sh"
 EVIDENCE="$BASE/evidence"
 REPORTS="$BASE/reports"
 LOGS="$BASE/logs"
-
+source "$BASE/modules/nmap_intelligence.sh"
 TIMESTAMP=$(date +"%Y%m%d_%H%M%S")
 SESSION="$EVIDENCE/session_$TIMESTAMP"
 
@@ -403,9 +404,9 @@ echo -e "${WHITE} [05] AI Security Assistant${RESET}"
 echo -e "${WHITE} [06] Evidence Manager${RESET}"
 echo -e "${WHITE} [07] Generate Security Report${RESET}"
 echo -e "${WHITE} [08] Check Dependencies${RESET}"
+echo -e "${WHITE}[09] Nmap AI Intelligence"
 echo -e "${RED} [00] Exit${RESET}"
-
-echo
+echo -e "${WHITE} [10] Program Scope Manager"
 echo "=================================================="
 
 read -rp "BLACKHACKERX >> " CHOICE
@@ -420,6 +421,8 @@ case "$CHOICE" in
 06) evidence_manager ;;
 07) report_generator ;;
 08) check_dependencies ;;
+09) nmap_intelligence ;;
+10) scope_manager ;;
 00) exit 0 ;;
 
 *) echo "[!] Invalid selection." ;;

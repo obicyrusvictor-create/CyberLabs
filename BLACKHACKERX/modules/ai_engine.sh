@@ -82,3 +82,31 @@ ai_engine() {
 
     esac
 }
+ai_analyze_file() {
+
+    local FILE="$1"
+
+    if [[ ! -f "$FILE" ]]; then
+        echo "[!] Evidence unavailable."
+        return 1
+    fi
+
+    echo "[+] Sending Nmap evidence to Qwen..."
+
+    ollama run "$AI_MODEL" \
+    "$AI_SYSTEM_PROMPT
+
+    Analyze this Nmap evidence.
+
+    Identify:
+    - Confirmed open ports.
+    - Detected services.
+    - Potential security concerns.
+    - Limitations of the scan.
+    - Defensive recommendations.
+
+    Never invent vulnerabilities.
+
+    EVIDENCE:
+    $(cat "$FILE")"
+}
