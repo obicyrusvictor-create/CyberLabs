@@ -11,8 +11,9 @@
 set -Eeuo pipefail
 
 VERSION="1.0"
-BASE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"<c
+BASE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$BASE/modules/scope_manager.sh"
+source "$BASE/modules/vulnerability_engine.sh"
 source "$BASE/modules/ai_engine.sh"
 EVIDENCE="$BASE/evidence"
 REPORTS="$BASE/reports"
@@ -405,8 +406,11 @@ echo -e "${WHITE} [06] Evidence Manager${RESET}"
 echo -e "${WHITE} [07] Generate Security Report${RESET}"
 echo -e "${WHITE} [08] Check Dependencies${RESET}"
 echo -e "${WHITE}[09] Nmap AI Intelligence"
-echo -e "${RED} [00] Exit${RESET}"
 echo -e "${WHITE} [10] Program Scope Manager"
+echo -e "${WHITE} [12] Vulnerability Assessment"
+echo -e "${RED} [00] Exit${RESET}"
+
+
 echo "=================================================="
 
 read -rp "BLACKHACKERX >> " CHOICE
@@ -423,6 +427,7 @@ case "$CHOICE" in
 08) check_dependencies ;;
 09) nmap_intelligence ;;
 10) scope_manager ;;
+12) vulnerability_engine ;;
 00) exit 0 ;;
 
 *) echo "[!] Invalid selection." ;;
