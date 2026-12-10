@@ -8,7 +8,9 @@
 # Platform: Kali Linux
 # =====================================================
 
-set -Eeuo pipefail
+# NOTE: no -e. Interactive modules routinely return 1 on user cancel;
+# with -e that non-zero return terminates the whole framework.
+set -Euo pipefail
 
 VERSION="1.0"
 BASE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -19,6 +21,7 @@ EVIDENCE="$BASE/evidence"
 REPORTS="$BASE/reports"
 LOGS="$BASE/logs"
 source "$BASE/modules/nmap_intelligence.sh"
+source "$BASE/modules/recon_engine.sh"
 TIMESTAMP=$(date +"%Y%m%d_%H%M%S")
 SESSION="$EVIDENCE/session_$TIMESTAMP"
 
@@ -71,11 +74,20 @@ echo "=================================================="
 # EVIDENCE ENGINE
 # =====================================================
 
+evidence_path() {
+
+local NAME="$1"
+
+printf '%s' "$SESSION/${NAME}_${TIMESTAMP}.txt"
+
+}
+
 save_evidence() {
 
 local NAME="$1"
 
-local FILE="$SESSION/${NAME}_${TIMESTAMP}.txt"
+local FILE
+FILE=$(evidence_path "$NAME")
 
 echo "[+] Saving evidence..."
 
@@ -117,6 +129,8 @@ echo
 
 read -rp "Enter authorized target domain/IP: " TARGET
 
+TARGET="${TARGET,,}"
+
 if [[ -z "$TARGET" ]]; then
     echo "[!] Target cannot be empty."
     return 1
@@ -124,6 +138,16 @@ fi
 
 if [[ "$TARGET" =~ [^a-zA-Z0-9._:-] ]]; then
     echo "[!] Invalid target format."
+    return 1
+fi
+
+# Enforce the authorized scope for every active module.
+# A bare host:port is checked on its host part only.
+local SCOPE_HOSTPART="${TARGET%%:*}"
+
+if ! scope_check "$SCOPE_HOSTPART"; then
+    echo "[!] Target '$SCOPE_HOSTPART' is NOT in the authorized scope."
+    echo "    Register it first via [10] Program Scope Manager."
     return 1
 fi
 
@@ -164,6 +188,8 @@ whois "$TARGET"
 
 } 2>&1 | save_evidence "network_intelligence"
 
+offer_ai_analysis "$(evidence_path network_intelligence)" "dns"
+
 }
 
 # =====================================================
@@ -176,10 +202,17 @@ get_target || return
 
 echo -e "${CYAN}[+] NMAP SECURITY SCAN${RESET}"
 
-nmap -sV -T3 --top-ports 100 "$TARGET" \
-    -oN "$SESSION/nmap_$TIMESTAMP.txt"
+local OUT
+OUT=$(evidence_path "nmap")
 
-echo -e "${GREEN}[+] Scan completed.${RESET}"
+if ! nmap -sV -T3 --top-ports 100 "$TARGET" -oN "$OUT"; then
+    echo "[!] Scan failed."
+    return 1
+fi
+
+echo -e "${GREEN}[+] Scan completed: $OUT${RESET}"
+
+offer_ai_analysis "$OUT" "nmap"
 
 }
 
@@ -203,6 +236,14 @@ if ! curl -fsSI --max-time 15 "$URL" \
 
 fi
 
+local OUT
+OUT=$(evidence_path "web_security")
+
+{
+
+echo "TARGET: $TARGET"
+echo "URL: $URL"
+echo
 echo "========== HTTP HEADERS =========="
 
 cat "$SESSION/http_headers.txt"
@@ -223,6 +264,10 @@ echo | openssl s_client \
     -connect "$TARGET:443" \
     -servername "$TARGET" 2>/dev/null |
     openssl x509 -noout -subject -issuer -dates
+
+} 2>&1 | tee "$OUT"
+
+offer_ai_analysis "$OUT" "web"
 
 }
 
@@ -247,6 +292,8 @@ echo | openssl s_client \
 
 } 2>&1 | save_evidence "tls_analysis"
 
+offer_ai_analysis "$(evidence_path tls_analysis)" "tls"
+
 }
 
 # =====================================================
@@ -254,6 +301,14 @@ echo | openssl s_client \
 # =====================================================
 
 ai_assistant() {
+
+# Single AI entry point: ask, or analyse any evidence file.
+ai_engine
+
+}
+
+# Legacy entry point kept for compatibility.
+ai_assistant_legacy() {
 
 echo -e "${CYAN}[+] BLACKHACKERX AI${RESET}"
 
@@ -297,13 +352,8 @@ if [[ -z "$LATEST" ]]; then
     return 1
 fi
 
-PROMPT="You are a defensive cybersecurity analyst.
-Analyze this evidence.
-Identify observations, potential risks,
-limitations and recommended remediation.
-Do not invent findings.
-
-$(cat "$LATEST")"
+ai_analyze_file "$LATEST" "generic"
+return
 
 ;;
 
@@ -376,6 +426,19 @@ echo "EVIDENCE FILES"
 find "$EVIDENCE" -type f
 
 echo
+echo "EVIDENCE EXCERPTS"
+echo "(truncated - see the evidence directory for full output)"
+
+find "$EVIDENCE" -type f -name "*.txt" 2>/dev/null |
+    sort |
+    head -n 12 |
+    while IFS= read -r F; do
+        echo
+        echo "----- $F -----"
+        head -n 30 "$F"
+    done
+
+echo
 echo "======================================"
 echo " END OF REPORT"
 echo "======================================"
@@ -383,6 +446,8 @@ echo "======================================"
 } > "$REPORT"
 
 echo -e "${GREEN}[+] Report generated: $REPORT${RESET}"
+
+offer_ai_analysis "$REPORT" "report"
 
 }
 
@@ -405,15 +470,16 @@ echo -e "${WHITE} [05] AI Security Assistant${RESET}"
 echo -e "${WHITE} [06] Evidence Manager${RESET}"
 echo -e "${WHITE} [07] Generate Security Report${RESET}"
 echo -e "${WHITE} [08] Check Dependencies${RESET}"
-echo -e "${WHITE}[09] Nmap AI Intelligence"
+echo -e "${WHITE} [09] Nmap AI Intelligence"
 echo -e "${WHITE} [10] Program Scope Manager"
+echo -e "${WHITE} [11] Reconnaissance Engine"
 echo -e "${WHITE} [12] Vulnerability Assessment"
 echo -e "${RED} [00] Exit${RESET}"
 
 
 echo "=================================================="
 
-read -rp "BLACKHACKERX >> " CHOICE
+read -rp "BLACKHACKERX >> " CHOICE || exit 0
 
 case "$CHOICE" in
 
@@ -427,6 +493,7 @@ case "$CHOICE" in
 08) check_dependencies ;;
 09) nmap_intelligence ;;
 10) scope_manager ;;
+11) recon_run ;;
 12) vulnerability_engine ;;
 00) exit 0 ;;
 
@@ -435,7 +502,7 @@ case "$CHOICE" in
 esac
 
 echo
-read -rp "Press ENTER to continue..."
+read -rp "Press ENTER to continue..." _ || exit 0
 
 done
 

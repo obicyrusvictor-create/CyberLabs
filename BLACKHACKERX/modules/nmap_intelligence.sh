@@ -55,7 +55,7 @@ nmap_intelligence() {
     case "$OPTION" in
 
         1)
-            ai_analyze_file "$FILE"
+            ai_analyze_file "$FILE" "nmap"
             ;;
 
         0)

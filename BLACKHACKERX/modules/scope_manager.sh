@@ -1,5 +1,7 @@
 #!/bin/bash
 
+BASE="${BASE:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+
 SCOPE_DIR="$BASE/scope"
 SCOPE_FILE="$SCOPE_DIR/targets.txt"
 
@@ -77,25 +79,32 @@ scope_check() {
     local target="${1,,}"
     local entry
 
+    # Validate target format first
     validate_target "$target" || return 1
 
+    # Check registered authorized targets
     while IFS= read -r entry; do
+
         [[ -z "$entry" || "$entry" == \#* ]] && continue
 
+        entry="${entry,,}"
+
+        # Exact match
         if [[ "$target" == "$entry" ]]; then
             return 0
         fi
 
-        if [[ "$entry" == *.* && "$entry" != *[0-9]* ]]; then
+        # Allow genuine subdomains of registered domains
+        if [[ "$entry" =~ ^[a-z0-9.-]+\.[a-z]{2,63}$ ]]; then
             if [[ "$target" == *."$entry" ]]; then
                 return 0
             fi
         fi
+
     done < "$SCOPE_FILE"
 
     return 1
 }
-
 # Main menu
 scope_manager() {
     while true; do
